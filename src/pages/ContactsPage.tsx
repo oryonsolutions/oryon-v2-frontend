@@ -48,15 +48,20 @@ export function ContactsPage() {
     ? { firstName: user.firstName, lastName: user.lastName, avatarUrl: user.avatarUrl }
     : undefined
 
-  const {
-    contacts, loading, total, filters, setFilters,
-    updateContact, createContact,
-    bulkUpdateStage, bulkRemove, bulkAddTag, bulkRemoveTag,
-    removeContact, refetch,
-  } = useContacts({
+  // Filters are owned by the page so the same source of truth can later
+  // drive both useContacts (table/mobile views) and useKanbanContacts
+  // (the per-column kanban hook landing in the next PR).
+  const [filters, setFilters] = useState<ContactFilters>({
     sortBy: 'lastContactedAt',
     sortDir: 'desc',
   })
+
+  const {
+    contacts, loading, total,
+    updateContact, createContact,
+    bulkUpdateStage, bulkRemove, bulkAddTag, bulkRemoveTag,
+    removeContact, refetch,
+  } = useContacts(filters)
 
   // Tags are fetched once when the page mounts so the BulkActionBar can
   // show the picker without a round-trip on first selection.

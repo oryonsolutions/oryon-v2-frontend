@@ -3,13 +3,43 @@ import { contactsApi } from '@/services/api'
 import { withRetry } from '@/lib/utils'
 import type { Contact, ContactFilters, Tag } from '@/types'
 
-export function useContacts(initialFilters: ContactFilters = {}) {
+export interface UseContactsOpts {
+  /**
+   * When false, no fetch is performed and the previous data is preserved.
+   * Used by ContactsPage to skip this flat-list fetch while the kanban view
+   * is active (which has its own per-column hook). Default: true.
+   */
+  enabled?: boolean
+}
+
+/**
+ * Module-level stable default so callers that omit `filters` (e.g.
+ * ConversationsPage, which only reads the contact list for autocomplete)
+ * don't get a fresh `{}` per render — that would change the `fetch`
+ * dependency identity every render and trigger a refetch loop.
+ */
+const EMPTY_FILTERS: ContactFilters = {}
+
+/**
+ * Controlled hook over the flat paginated `/contacts` endpoint.
+ *
+ * Filters are owned by the caller — the page (ContactsPage) keeps the state
+ * so the same source of truth can drive both this hook (for the table/mobile
+ * views) and the kanban hook (for the kanban view) once it lands.
+ */
+export function useContacts(filters: ContactFilters = EMPTY_FILTERS, opts: UseContactsOpts = {}) {
+  const enabled = opts.enabled !== false
   const [contacts, setContacts] = useState<Contact[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
   const [total, setTotal] = useState(0)
-  const [filters, setFilters] = useState<ContactFilters>(initialFilters)
 
   const fetch = useCallback(async () => {
+    if (!enabled) {
+      // Make sure a re-enable doesn't re-fetch via a stale loading state
+      // and that the UI doesn't get stuck on a spinner when the hook is off.
+      setLoading(false)
+      return
+    }
     setLoading(true)
     try {
       const res = await withRetry(() => contactsApi.list(filters))
@@ -18,7 +48,7 @@ export function useContacts(initialFilters: ContactFilters = {}) {
     } finally {
       setLoading(false)
     }
-  }, [filters])
+  }, [filters, enabled])
 
   useEffect(() => { fetch() }, [fetch])
 
@@ -136,8 +166,6 @@ export function useContacts(initialFilters: ContactFilters = {}) {
     contacts,
     loading,
     total,
-    filters,
-    setFilters,
     updateContact,
     createContact,
     bulkUpdateStage,
