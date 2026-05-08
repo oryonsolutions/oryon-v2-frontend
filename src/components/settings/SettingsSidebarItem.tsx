@@ -8,9 +8,10 @@ interface SettingsSidebarItemProps {
   icon: ReactNode
   adminOnly?: boolean
   currentRole?: string
+  onClick?: () => void
 }
 
-export function SettingsSidebarItem({ section, label, icon, adminOnly, currentRole }: SettingsSidebarItemProps) {
+export function SettingsSidebarItem({ section, label, icon, adminOnly, currentRole, onClick }: SettingsSidebarItemProps) {
   const { section: activeSection } = useParams()
   const isActive = activeSection === section
 
@@ -26,6 +27,7 @@ export function SettingsSidebarItem({ section, label, icon, adminOnly, currentRo
   return (
     <Link
       to={`/settings/${section}`}
+      onClick={onClick}
       className={cn(
         'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150',
         isActive

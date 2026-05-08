@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect } from 'react'
-import { Plus, Search, Pencil, Trash2, Copy } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, Copy, MoreVertical } from 'lucide-react'
 import axios from 'axios'
 import { SectionHeader } from '../SectionHeader'
 import { Input } from '@/components/ui/Input'
@@ -8,11 +8,11 @@ import { QuickReplyModal } from '../modals/QuickReplyModal'
 import { ToastContainer } from '@/components/ui/Toast'
 import { useToast } from '@/hooks/useToast'
 import { useContextMenu } from '@/hooks/useContextMenu'
-import type { ContextMenuEntry } from '@/components/ui/ContextMenu'
+import { useContextMenuCtx, type ContextMenuEntry } from '@/components/ui/ContextMenu'
 import { formatRelativeTime } from '@/lib/utils'
 import type { CannedResponse } from '@/types'
 
-// ── Row (extracted so it can own its own useContextMenu hook) ────────────────
+// ── Desktop row (table) ──────────────────────────────────────────────────────
 
 function QuickReplyRow({
   response,
@@ -64,18 +64,99 @@ function QuickReplyRow({
           <button
             onClick={() => onEdit(response)}
             className="p-1.5 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-700 transition-colors"
+            aria-label="Editar"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => onDelete(response)}
             className="p-1.5 rounded-lg text-surface-400 hover:text-danger hover:bg-danger/10 transition-colors"
+            aria-label="Excluir"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </td>
     </tr>
+  )
+}
+
+// ── Mobile card ─────────────────────────────────────────────────────────────
+
+function QuickReplyCard({
+  response,
+  onEdit,
+  onDelete,
+}: {
+  response: CannedResponse
+  onEdit: (r: CannedResponse) => void
+  onDelete: (r: CannedResponse) => void
+}) {
+  const { open: openContextMenu } = useContextMenuCtx()
+
+  const buildItems = useCallback((): ContextMenuEntry[] => [
+    { label: 'Editar', icon: Pencil, onClick: () => onEdit(response) },
+    {
+      label: 'Copiar atalho',
+      icon: Copy,
+      onClick: () => navigator.clipboard.writeText(`/${response.shortcut}`).catch(() => {}),
+    },
+    {
+      label: 'Copiar conteúdo',
+      icon: Copy,
+      onClick: () => navigator.clipboard.writeText(response.body).catch(() => {}),
+    },
+    { separator: true },
+    { label: 'Excluir', icon: Trash2, danger: true, onClick: () => onDelete(response) },
+  ], [response, onEdit, onDelete])
+
+  const handleContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    openContextMenu(e.clientX, e.clientY, buildItems())
+  }, [openContextMenu, buildItems])
+
+  const handleMoreClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
+    e.preventDefault()
+    // Ancora o menu logo abaixo+esquerda do botao "...".
+    const rect = e.currentTarget.getBoundingClientRect()
+    openContextMenu(rect.right - 4, rect.bottom + 4, buildItems())
+  }, [openContextMenu, buildItems])
+
+  return (
+    <button
+      type="button"
+      onClick={() => onEdit(response)}
+      onContextMenu={handleContextMenu}
+      className="w-full text-left bg-surface-900 border border-surface-800 rounded-2xl p-4 flex flex-col gap-2 active:bg-surface-800/60 transition-colors"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <code className="text-xs font-mono text-brand-300 bg-brand-900/20 px-2 py-1 rounded-lg flex-shrink-0">
+          {response.shortcut}
+        </code>
+        <span
+          role="button"
+          tabIndex={0}
+          onClick={handleMoreClick}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleMoreClick(e as unknown as React.MouseEvent<HTMLButtonElement>) }}
+          aria-label="Mais opções"
+          className="-m-1.5 p-1.5 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-800 transition-colors flex-shrink-0 cursor-pointer"
+        >
+          <MoreVertical className="w-4 h-4" />
+        </span>
+      </div>
+
+      <p className="text-sm font-semibold text-surface-100 leading-snug">{response.title}</p>
+
+      <p className="text-xs text-surface-400 leading-relaxed line-clamp-2">{response.body}</p>
+
+      <div className="flex items-center gap-1.5 text-[11px] text-surface-500 pt-1">
+        <span>Por {response.createdByName}</span>
+        <span aria-hidden>·</span>
+        <span>{formatRelativeTime(response.createdAt)}</span>
+      </div>
+    </button>
   )
 }
 
@@ -126,19 +207,33 @@ export function QuickReplies() {
     setDeleteTarget(null)
   }
 
+  const openCreate = () => { setEditTarget(null); setModalOpen(true) }
+  const openEdit = (r: CannedResponse) => { setEditTarget(r); setModalOpen(true) }
+
   return (
     <div className="max-w-3xl">
       <SectionHeader
         title="Respostas Rápidas"
         description="Crie atalhos de texto para agilizar o atendimento."
         action={
-          <button
-            onClick={() => { setEditTarget(null); setModalOpen(true) }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-surface-950 text-sm font-semibold rounded-xl transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Nova resposta
-          </button>
+          <>
+            {/* Mobile: icon-only FAB-style */}
+            <button
+              onClick={openCreate}
+              aria-label="Nova resposta"
+              className="md:hidden w-10 h-10 flex items-center justify-center bg-brand-600 hover:bg-brand-500 text-surface-950 rounded-xl transition-colors"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+            {/* Desktop: full label */}
+            <button
+              onClick={openCreate}
+              className="hidden md:flex items-center gap-2 px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-surface-950 text-sm font-semibold rounded-xl transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Nova resposta
+            </button>
+          </>
         }
       />
 
@@ -148,44 +243,59 @@ export function QuickReplies() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por atalho, título ou conteúdo..."
+          placeholder="Buscar atalho, título ou texto..."
           className="pl-9"
         />
       </div>
 
-      <div className="bg-surface-900 border border-surface-800 rounded-2xl overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center h-32">
-            <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+      {loading ? (
+        <div className="bg-surface-900 border border-surface-800 rounded-2xl flex items-center justify-center h-32">
+          <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-surface-900 border border-surface-800 rounded-2xl p-10 text-center text-sm text-surface-400">
+          {search ? 'Nenhuma resposta encontrada.' : 'Nenhuma resposta rápida criada ainda.'}
+        </div>
+      ) : (
+        <>
+          {/* Mobile: card list */}
+          <div className="md:hidden flex flex-col gap-2.5">
+            {filtered.map((cr) => (
+              <QuickReplyCard
+                key={cr.id}
+                response={cr}
+                onEdit={openEdit}
+                onDelete={(r) => setDeleteTarget(r)}
+              />
+            ))}
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-surface-400">
-            {search ? 'Nenhuma resposta encontrada.' : 'Nenhuma resposta rápida criada ainda.'}
+
+          {/* Desktop: table */}
+          <div className="hidden md:block bg-surface-900 border border-surface-800 rounded-2xl overflow-hidden">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-surface-800">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Atalho</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Título</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Preview</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Criado por</th>
+                  <th className="px-5 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-800">
+                {filtered.map((cr) => (
+                  <QuickReplyRow
+                    key={cr.id}
+                    response={cr}
+                    onEdit={openEdit}
+                    onDelete={(r) => setDeleteTarget(r)}
+                  />
+                ))}
+              </tbody>
+            </table>
           </div>
-        ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-surface-800">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Atalho</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Título</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Preview</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-surface-500 uppercase tracking-wider">Criado por</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-800">
-              {filtered.map((cr) => (
-                <QuickReplyRow
-                  key={cr.id}
-                  response={cr}
-                  onEdit={(r) => { setEditTarget(r); setModalOpen(true) }}
-                  onDelete={(r) => setDeleteTarget(r)}
-                />
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+        </>
+      )}
 
       <QuickReplyModal
         open={modalOpen}

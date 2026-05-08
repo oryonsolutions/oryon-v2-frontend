@@ -22,8 +22,12 @@ const SIDE_VARIANTS = {
 } as const
 
 const SIDE_PANEL = {
-  left: 'top-0 left-0 bottom-0 h-full w-80 max-w-[85vw] border-r',
-  right: 'top-0 right-0 bottom-0 h-full w-80 max-w-[85vw] border-l',
+  // pt-safe + pb-safe nos drawers laterais para nao sobrepor a status bar
+  // (Android/iOS notch) nem a area do gesture nav. No drawer "bottom" o
+  // proprio fim do drawer ja' encosta no rodape — pb-safe' aplicado pelo
+  // consumer (ex.: BottomSheet adiciona pb-5 + safe-area no padding interno).
+  left: 'top-0 left-0 bottom-0 h-full w-80 max-w-[85vw] border-r pt-safe pb-safe',
+  right: 'top-0 right-0 bottom-0 h-full w-80 max-w-[85vw] border-l pt-safe pb-safe',
   bottom: 'bottom-0 left-0 right-0 max-h-[90vh] rounded-t-2xl border-t',
 } as const
 

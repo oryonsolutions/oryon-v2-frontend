@@ -40,7 +40,7 @@ export function CardListView<T>({
   }
 
   return (
-    <ul className={cn('flex flex-col gap-2 p-3', className)}>
+    <ul className={cn('flex flex-col gap-2 p-3 h-full overflow-y-auto', className)}>
       {items.map((item) => (
         <li key={getKey(item)} className={itemClassName}>
           {renderCard(item)}

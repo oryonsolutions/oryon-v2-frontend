@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { useParams } from 'react-router-dom'
 import {
   User,
   Building2,
@@ -15,11 +16,13 @@ import {
   Bell,
   Activity,
   ScrollText,
+  ChevronDown,
 } from 'lucide-react'
 import { SettingsSidebarItem } from './SettingsSidebarItem'
 import { isRouteVisible } from '@/config/featureFlags'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MobilePageHeader } from '@/components/layout/MobilePageHeader'
+import { Drawer } from '@/components/ui/Drawer'
 
 interface SettingsLayoutProps {
   children: ReactNode
@@ -82,6 +85,9 @@ export function SettingsLayout({ children, currentRole = 'admin' }: SettingsLayo
     || currentRole === 'business_admin'
     || currentRole === 'super_admin'
   const isMobile = useIsMobile()
+  const { section: activeSection } = useParams<{ section: string }>()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
   const visibleGroups = NAV_GROUPS
     .map((group) => ({
       ...group,
@@ -95,36 +101,78 @@ export function SettingsLayout({ children, currentRole = 'admin' }: SettingsLayo
     }))
     .filter((group) => group.items.length > 0)
 
+  const sidebarContent = (
+    <div className="py-3 px-2 overflow-y-auto h-full">
+      {visibleGroups.map((group) => (
+        <div key={group.label} className="mb-4">
+          <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-surface-600">
+            {group.label}
+          </p>
+          <div className="flex flex-col gap-0.5">
+            {group.items.map((item) => (
+              <SettingsSidebarItem
+                key={item.section}
+                section={item.section}
+                label={item.label}
+                icon={item.icon}
+                currentRole={currentRole}
+                onClick={() => setDrawerOpen(false)}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+
+  if (isMobile) {
+    const allItems = visibleGroups.flatMap((g) => g.items)
+    const activeLabel =
+      allItems.find((it) => it.section === (activeSection ?? 'account'))?.label
+      ?? 'Configurações'
+
+    return (
+      <div className="flex flex-1 overflow-hidden flex-col">
+        <MobilePageHeader
+          title={activeLabel}
+          rightActions={
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Abrir lista de configurações"
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-surface-300 hover:bg-surface-800 hover:text-surface-100 transition-colors flex-shrink-0"
+            >
+              <ChevronDown className="w-5 h-5" />
+            </button>
+          }
+        />
+        <main className="flex-1 overflow-y-auto py-4 px-4">
+          {children}
+        </main>
+        <Drawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          side="left"
+          ariaLabel="Lista de configurações"
+        >
+          <div className="px-3 py-3 border-b border-surface-800 flex-shrink-0">
+            <h2 className="text-base font-semibold text-surface-50">Configurações</h2>
+          </div>
+          {sidebarContent}
+        </Drawer>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-1 overflow-hidden flex-col">
-      {isMobile && <MobilePageHeader title="Configurações" />}
-      <div className="flex flex-1 overflow-hidden flex-col md:flex-row">
-      {/* Settings sidebar — empilhada acima em mobile, lateral em desktop */}
-      <aside className="w-full md:w-60 flex-shrink-0 md:border-r border-b md:border-b-0 border-surface-800 py-3 md:py-4 px-2 overflow-y-auto max-h-52 md:max-h-none">
-        {visibleGroups.map((group) => (
-          <div key={group.label} className="mb-4">
-            <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-surface-600">
-              {group.label}
-            </p>
-            <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => (
-                <SettingsSidebarItem
-                  key={item.section}
-                  section={item.section}
-                  label={item.label}
-                  icon={item.icon}
-                  currentRole={currentRole}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-      </aside>
-
-      {/* Content area */}
-      <main className="flex-1 overflow-y-auto py-4 px-4 md:py-6 md:px-6">
-        {children}
-      </main>
+      <div className="flex flex-1 overflow-hidden flex-row">
+        <aside className="w-60 flex-shrink-0 border-r border-surface-800 py-4 px-2 overflow-y-auto">
+          {sidebarContent}
+        </aside>
+        <main className="flex-1 overflow-y-auto py-6 px-6">
+          {children}
+        </main>
       </div>
     </div>
   )

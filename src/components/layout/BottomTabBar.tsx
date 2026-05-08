@@ -71,19 +71,27 @@ export function BottomTabBar() {
             aria-selected={active}
             aria-label={tab.label}
             className={cn(
-              'flex flex-col items-center justify-center gap-1 py-2 transition-colors min-h-[56px]',
-              active ? 'text-brand-400' : 'text-surface-400 hover:text-surface-200',
+              'flex items-center justify-center min-h-[56px] px-1',
             )}
           >
-            <span className="relative flex items-center justify-center w-6 h-6">
-              <tab.Icon className="w-5 h-5" />
-              {showBadge && (
-                <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-danger text-white text-[9px] font-bold leading-none">
-                  {unreadConversations > 99 ? '99+' : unreadConversations}
-                </span>
+            <span
+              className={cn(
+                'flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-xl transition-colors',
+                active
+                  ? 'bg-surface-800 text-brand-400'
+                  : 'text-surface-400 hover:text-surface-200',
               )}
+            >
+              <span className="relative flex items-center justify-center w-6 h-6">
+                <tab.Icon className="w-5 h-5" />
+                {showBadge && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-danger text-white text-[9px] font-bold leading-none">
+                    {unreadConversations > 99 ? '99+' : unreadConversations}
+                  </span>
+                )}
+              </span>
+              <span className="text-[10px] font-medium leading-none">{tab.label}</span>
             </span>
-            <span className="text-[10px] font-medium leading-none">{tab.label}</span>
           </Link>
         )
       })}

@@ -2,8 +2,6 @@ import { useParams, Navigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 
 import { SettingsLayout } from '@/components/settings/SettingsLayout'
-import { DesktopRecommendedBanner } from '@/components/common/DesktopRecommendedBanner'
-import { useDesktopRecommendedBanner } from '@/hooks/useDesktopRecommendedBanner'
 import { MobileFeatureGate } from '@/components/common/MobileFeatureGate'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useNavigate } from 'react-router-dom'
@@ -32,17 +30,13 @@ const VALID_SECTIONS = [
   'audit',
 ]
 
-// Sections soft-warn em mobile: banner discreto sugerindo desktop, sem
-// bloquear (usuario pode acessar mas com aviso).
-const DESKTOP_FIRST_SECTIONS = new Set([
-  'agents', 'quick-replies', 'whatsapp-health',
-])
-
-// Sections hard-block em mobile: substitui o conteudo por MobileFeatureGate.
-// Sao telas onde o conteudo nem sequer renderiza minimamente bem
-// (formularios longos, tabelas largas, integracoes Meta com QR codes etc).
+// Sections que so' funcionam em desktop em mobile: substitui o conteudo
+// pelo MobileFeatureGate (icone centralizado + mensagem). Antes algumas
+// dessas eram apenas soft-warn (banner no topo), mas a UX ficou inconsistente
+// — agora tudo que nao serve para mobile e' hard-block.
 const HARD_BLOCK_SECTIONS = new Set<string>([
   'numbers', 'company-brain', 'billing', 'ad-accounts',
+  'agents', 'whatsapp-health',
 ])
 
 const HARD_BLOCK_LABELS: Record<string, { name: string; description: string }> = {
@@ -61,6 +55,14 @@ const HARD_BLOCK_LABELS: Record<string, { name: string; description: string }> =
   'ad-accounts': {
     name: 'Contas de Anúncios',
     description: 'Integração Meta Ads exige fluxo OAuth e tabela de pixels. Abra no desktop.',
+  },
+  agents: {
+    name: 'Usuários',
+    description: 'Gerenciar usuários da equipe envolve tabelas largas com permissões e setores. Abra no desktop para ter espaço.',
+  },
+  'whatsapp-health': {
+    name: 'Saúde das Linhas',
+    description: 'Dashboard de saúde das linhas WhatsApp tem gráficos, métricas detalhadas e drill-downs. Abra no desktop para investigar.',
   },
 }
 
@@ -90,7 +92,6 @@ export function SettingsPage() {
   // caused a 1-frame flash where role defaulted to 'admin' before the real
   // 'super_admin' arrived and re-filtered the menu.
   const { user } = useAuth()
-  const banner = useDesktopRecommendedBanner(`settings/${section}`)
   const isMobile = useIsMobile()
   const navigate = useNavigate()
 
@@ -99,19 +100,11 @@ export function SettingsPage() {
   }
 
   const SectionComponent = SECTION_COMPONENTS[section]
-  const showBanner = DESKTOP_FIRST_SECTIONS.has(section) && banner.visible
   const isHardBlocked = isMobile && HARD_BLOCK_SECTIONS.has(section)
   const blockLabel = HARD_BLOCK_LABELS[section]
 
   return (
     <SettingsLayout currentRole={user?.role ?? 'admin'}>
-      {showBanner && (
-        <DesktopRecommendedBanner
-          visible
-          onDismiss={banner.dismiss}
-          message="Esta secao tem formularios e tabelas que ficam apertados no celular. Para configurar com tranquilidade, use o desktop."
-        />
-      )}
       {isHardBlocked && blockLabel ? (
         <MobileFeatureGate
           open
