@@ -144,10 +144,22 @@ function TotalCard({ contacts, total }: { contacts: Contact[]; total: number }) 
 
 // ─── Estágio predominante card ────────────────────────────────────────────────
 
-function StageCard({ contacts }: { contacts: Contact[] }) {
-  const byStage: Record<string, number> = {}
-  contacts.forEach((c) => { const s = c.stage ?? 'lead'; byStage[s] = (byStage[s] ?? 0) + 1 })
-  const sorted = Object.entries(byStage).sort((a, b) => b[1] - a[1])
+function StageCard({
+  contacts,
+  stageCounts,
+}: {
+  contacts: Contact[]
+  /** Real per-stage totals from the kanban hook. When provided, used in
+   *  place of the (lossy) per-page count derived from the contacts array. */
+  stageCounts?: Record<string, number>
+}) {
+  const byStage: Record<string, number> = stageCounts ?? {}
+  if (!stageCounts) {
+    contacts.forEach((c) => { const s = c.stage ?? 'lead'; byStage[s] = (byStage[s] ?? 0) + 1 })
+  }
+  const sorted = Object.entries(byStage)
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1])
   const top = sorted[0]
   const maxCount = sorted[0]?.[1] ?? 1
 
@@ -194,9 +206,14 @@ function StageCard({ contacts }: { contacts: Contact[] }) {
 interface ContactsStatsBarProps {
   contacts: Contact[]
   total: number
+  /** Optional real per-stage totals (from useKanbanContacts.columns[k].total).
+   *  When present, the "Estágio predominante" widget uses these counts instead
+   *  of deriving from `contacts` (which only reflects the loaded page in
+   *  paginated views). Pass `undefined` in non-paginated views. */
+  stageCounts?: Record<string, number>
 }
 
-export function ContactsStatsBar({ contacts, total }: ContactsStatsBarProps) {
+export function ContactsStatsBar({ contacts, total, stageCounts }: ContactsStatsBarProps) {
   const [insights, setInsights] = useState<DashboardInsight[]>([])
   const [loading, setLoading]   = useState(true)
   const loadedRef = useRef(false)
@@ -247,7 +264,7 @@ export function ContactsStatsBar({ contacts, total }: ContactsStatsBarProps) {
   return (
     <div className="grid grid-cols-4 gap-2.5 px-4 py-2.5 border-b border-surface-800">
       <TotalCard contacts={contacts} total={total} />
-      <StageCard contacts={contacts} />
+      <StageCard contacts={contacts} stageCounts={stageCounts} />
 
       {/* AI insights — col-span-2 */}
       <div className="col-span-2 bg-surface-900 rounded-xl border border-surface-700/60 px-4 py-2.5 flex flex-col gap-2 relative overflow-hidden">

@@ -20,6 +20,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Avatar } from '@/components/ui/Avatar'
 import { ToastContainer } from '@/components/ui/Toast'
 import { useContacts } from '@/hooks/useContacts'
+import { useKanbanContacts } from '@/hooks/useKanbanContacts'
 import { useToast } from '@/hooks/useToast'
 import { tagsApi } from '@/services/api'
 import { cn } from '@/lib/utils'
@@ -48,20 +49,46 @@ export function ContactsPage() {
     ? { firstName: user.firstName, lastName: user.lastName, avatarUrl: user.avatarUrl }
     : undefined
 
-  // Filters are owned by the page so the same source of truth can later
-  // drive both useContacts (table/mobile views) and useKanbanContacts
-  // (the per-column kanban hook landing in the next PR).
+  // Filters owned by the page so they drive BOTH hooks below from the same
+  // source of truth.
   const [filters, setFilters] = useState<ContactFilters>({
     sortBy: 'lastContactedAt',
     sortDir: 'desc',
   })
 
-  const {
-    contacts, loading, total,
-    updateContact, createContact,
-    bulkUpdateStage, bulkRemove, bulkAddTag, bulkRemoveTag,
-    removeContact, refetch,
-  } = useContacts(filters)
+  // Dual-hook setup: useContacts powers the flat table view, useKanbanContacts
+  // powers the kanban with per-column pagination + infinite scroll. Each is
+  // gated by `enabled` so only the active view fetches.
+  const isKanban = viewMode === 'kanban'
+  const tableMode = useContacts(filters, { enabled: !isKanban })
+  const kanbanMode = useKanbanContacts(filters, { enabled: isKanban })
+
+  // Active fields routed by viewMode. Keeping the same variable names as
+  // before lets the rest of the page (handlers, renders) read these without
+  // caring which view is active.
+  const contacts = isKanban ? kanbanMode.flatContacts : tableMode.contacts
+  const total = isKanban ? kanbanMode.totalAcrossStages : tableMode.total
+  const loading = isKanban ? kanbanMode.initialLoading : tableMode.loading
+  const updateContact = isKanban ? kanbanMode.updateContact : tableMode.updateContact
+  const createContact = isKanban ? kanbanMode.createContact : tableMode.createContact
+  const bulkUpdateStage = isKanban ? kanbanMode.bulkUpdateStage : tableMode.bulkUpdateStage
+  const bulkRemove = isKanban ? kanbanMode.bulkRemove : tableMode.bulkRemove
+  const bulkAddTag = isKanban ? kanbanMode.bulkAddTag : tableMode.bulkAddTag
+  const bulkRemoveTag = isKanban ? kanbanMode.bulkRemoveTag : tableMode.bulkRemoveTag
+  const removeContact = isKanban ? kanbanMode.removeContact : tableMode.removeContact
+  const refetch = isKanban ? kanbanMode.refetchAll : tableMode.refetch
+
+  // Real per-stage totals for the StatsBar's "estágio predominante" widget.
+  // Only meaningful in kanban view; in table view we let the bar fall back
+  // to its derived-from-contacts behaviour.
+  const stageCounts = useMemo<Record<string, number> | undefined>(() => {
+    if (!isKanban) return undefined
+    const out: Record<string, number> = {}
+    for (const [k, v] of Object.entries(kanbanMode.columns)) {
+      out[k] = v.total
+    }
+    return out
+  }, [isKanban, kanbanMode.columns])
 
   // Tags are fetched once when the page mounts so the BulkActionBar can
   // show the picker without a round-trip on first selection.
@@ -266,7 +293,7 @@ export function ContactsPage() {
   return (
     <>
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-black">
-        <ContactsStatsBar contacts={contacts} total={total} />
+        <ContactsStatsBar contacts={contacts} total={total} stageCounts={stageCounts} />
 
         <ContactsFiltersBar filters={filters} onFiltersChange={handleFiltersChange} />
 
@@ -284,7 +311,8 @@ export function ContactsPage() {
             />
           ) : (
             <ContactsKanban
-              contacts={contacts}
+              columns={kanbanMode.columns}
+              onLoadMore={kanbanMode.loadMore}
               onOpenPanel={handleOpenPanel}
               onMoveStage={handleMoveStage}
               selectedIds={selectedIds}
